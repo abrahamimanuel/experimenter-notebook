@@ -1,0 +1,58 @@
+@startuml 05_state_diagram
+title Experimenters' Notebook - State Diagram of ExperimentNode
+
+hide empty description
+skinparam shadowing false
+skinparam ranksep 80
+skinparam nodesep 90
+skinparam state {
+  BorderColor #444444
+  ArrowColor #444444
+  BackgroundColor White
+  BackgroundColor<<planned>> #EDEDED
+  BackgroundColor<<running>> #DCE9F9
+  BackgroundColor<<completed>> #E3F3E1
+  BackgroundColor<<abandoned>> #FBE3E1
+}
+
+state "Experiment exists" as Exists {
+  state PLANNED <<planned>>
+  state IN_PROGRESS <<running>>
+  state COMPLETED <<completed>>
+  state ABANDONED <<abandoned>>
+
+  [*] --> PLANNED : create_baseline() or branch_child()\n/ set created_at
+
+  PLANNED : set_parameters() / change, add or delete parameters
+  IN_PROGRESS : add_result() / correct_result() / remove_result()
+  COMPLETED : parameters, results and executed_at are locked
+  ABANDONED : parameters and results are locked
+
+  PLANNED --> IN_PROGRESS : start()\n[every listed parameter has a value]
+  IN_PROGRESS --> COMPLETED : complete()\n[at least 1 result]\n/ set executed_at
+  PLANNED --> ABANDONED : abandon(reason)\n[reason is not empty]\n/ set abandon_reason
+  IN_PROGRESS --> ABANDONED : abandon(reason)\n[reason is not empty]\n/ set abandon_reason
+}
+
+Exists : edit_details() and branch_child() are allowed in every status
+Exists --> [*] : ExperimentGraph.delete_node()\n[not the baseline]
+
+legend bottom
+  <b>Which method is allowed in which status</b>
+  |= Method |= PLANNED |= IN_PROGRESS |= COMPLETED |= ABANDONED |
+  | set_parameters() | yes | InvalidStateError | InvalidStateError | InvalidStateError |
+  | start() | to IN_PROGRESS | InvalidStateError | InvalidStateError | InvalidStateError |
+  | add_result(), correct_result(), remove_result() | InvalidStateError | yes | InvalidStateError | InvalidStateError |
+  | complete() | InvalidStateError | to COMPLETED | InvalidStateError | InvalidStateError |
+  | abandon(reason) | to ABANDONED | to ABANDONED | InvalidStateError | InvalidStateError |
+  | edit_details(), branch_child() | yes | yes | yes | yes |
+
+  <b>When a guard fails, the status doesn't change</b>
+  start() with an empty parameter value: InvalidStateError (0 parameters is okay)
+  complete() without a result: InvalidStateError
+  abandon() without a reason: ValidationError
+  delete_node() on the baseline: ValidationError
+  The status is always checked first, then the guard or the input.
+endlegend
+
+@enduml
