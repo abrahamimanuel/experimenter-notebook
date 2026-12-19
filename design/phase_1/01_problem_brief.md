@@ -117,7 +117,7 @@ When deleting, the app first saves all children that change (the ones with a new
 ## Our decisions
 
 - Parameters lock when the experiment starts.
-- Values are typed as text and the app guesses the type. It is a number if it can be read as a normal number (`1e-3` is okay), and true/false if it is `true` or `false`. Everything else is text, including `nan` and `inf`.
+- Values are typed as text and the app guesses the type. It is a number if it can be read as a normal number (`1e-3` is okay), and true/false if it is `true` or `false` (upper/lower case is ignored). Everything else is text, including `nan` and `inf`.
 - The graph shows the title and the first result in the list (only the title if there is no result yet). The colour is the status. Arrows go from parent to child.
 - An abandoned experiment can't be restarted. Make a new branch instead.
 - Attachments are shown as links. Images (`png`, `jpg`, `jpeg`, `gif`, `webp`) open in a popup when clicked, from a file or a web link. Other web links open in a new tab, and other file paths are only shown as text.
