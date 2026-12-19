@@ -16,6 +16,7 @@ Supporting types (no card, because they only hold values or have no responsibili
 | Attachment | label + file path or link |
 | SearchCondition | name + operator (`=`, `<`, `<=`, `>`, `>=`) + value |
 | SearchFilter | keyword + statuses + list of SearchCondition |
+| DeletePreview | the node to delete + the new parent + the children that move + the children that lose a dashed link |
 | Errors | ValidationError, InvalidStateError, CycleDetectedError, StorageError |
 
 ---
@@ -52,7 +53,7 @@ Data: nodes (all experiments by node_id)
 | Know the baseline and allow only one. Reject a second baseline (ValidationError) | ExperimentNode |
 | Link / unlink an extra parent. Reject loops (CycleDetectedError). The primary parent can't be unlinked | ExperimentNode |
 | Delete 1 node only. Reject the baseline (ValidationError). Move its children to its primary parent (no double link), and remove it from nodes that have it as an extra parent | ExperimentNode |
-| Tell which children will move, to which parent, and which dashed links will be removed, for the confirm message | ExperimentNode |
+| Tell which children will move, to which parent, and which dashed links will be removed, for the confirm message | ExperimentNode, DeletePreview |
 | Search the nodes | GraphSearchEngine, SearchFilter |
 
 ## GraphSearchEngine
@@ -99,4 +100,4 @@ Data: graph (current ExperimentGraph), repository
 | Change a copy of the graph, save it, then keep it. If saving fails, nothing changes | ExperimentGraph, NodeStorageRepository |
 | Delete: save all changed children first (moved or lost a dashed link), delete the file last. If one step fails, save the old children back | ExperimentGraph, NodeStorageRepository |
 | Return copies of nodes to the UI so the UI can't change the real data | |
-| Tell the UI if an attachment can be previewed (image type), and give it the image file or web link to show | Attachment, NodeStorageRepository |
+| Tell the UI if an attachment can be previewed (image type) or is a web link, and give it the image file or web link to show | Attachment, NodeStorageRepository |

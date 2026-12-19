@@ -1,0 +1,225 @@
+@startuml 04_class_diagram
+title Experimenters' Notebook - Class Diagram (src/domain)
+
+top to bottom direction
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam linetype polyline
+skinparam nodesep 60
+skinparam ranksep 70
+skinparam class {
+  BackgroundColor White
+  BorderColor #444444
+  ArrowColor #444444
+  BackgroundColor<<Controller>> #DCE9F9
+  BackgroundColor<<Information Holder>> #E3F3E1
+  BackgroundColor<<Service>> #FFF2D6
+  BackgroundColor<<value>> #F4F4F4
+  BackgroundColor<<error>> #FBE3E1
+}
+
+' ---------- Core classes (5) ----------
+
+class NotebookService <<Controller>> {
+  - _graph : ExperimentGraph | None
+  - _repository : NodeStorageRepository
+  + NotebookService(repository: NodeStorageRepository)
+  .. UC-01 Create baseline ..
+  + create_baseline(title: str, parameters: list[tuple[str, str]], notes: str) : ExperimentNode
+  .. UC-02 Branch experiment ..
+  + branch(parent_id: str, title: str, parameters: list[tuple[str, str]]) : ExperimentNode
+  .. UC-03 Run & record ..
+  + update_parameters(node_id: str, parameters: list[tuple[str, str]]) : ExperimentNode
+  + start(node_id: str) : ExperimentNode
+  + add_result(node_id: str, name: str, value: str) : ExperimentNode
+  + correct_result(node_id: str, name: str, value: str) : ExperimentNode
+  + remove_result(node_id: str, name: str) : ExperimentNode
+  + complete(node_id: str) : ExperimentNode
+  + abandon(node_id: str, reason: str) : ExperimentNode
+  + edit_details(node_id: str, title: str, notes: str, attachments: list[Attachment]) : ExperimentNode
+  .. UC-04 View graph / see detail ..
+  + open_notebook() : None
+  + get_nodes() : list[ExperimentNode]
+  + get_node(node_id: str) : ExperimentNode
+  + is_image(attachment: Attachment) : bool
+  + is_web_link(attachment: Attachment) : bool
+  + get_image(attachment: Attachment) : Path | str
+  .. UC-05 Search ..
+  + add_condition(search_filter: SearchFilter, name: str, operator: str, value: str) : SearchFilter
+  + search(search_filter: SearchFilter) : list[ExperimentNode]
+  .. UC-06 Link, unlink, delete ..
+  + link_parent(child_id: str, parent_id: str) : ExperimentNode
+  + unlink_parent(child_id: str, parent_id: str) : ExperimentNode
+  + preview_delete(node_id: str) : DeletePreview
+  + delete(node_id: str) : None
+  .. helpers ..
+  - _parse_value(text: str) : Value | None
+  - _commit(new_graph: ExperimentGraph, changed_ids: list[str], deleted_id: str | None) : None
+}
+
+class ExperimentGraph <<Information Holder>> {
+  - _nodes : dict[str, ExperimentNode]
+  - _search_engine : GraphSearchEngine
+  + ExperimentGraph(nodes: list[ExperimentNode])
+  + get_nodes() : list[ExperimentNode]
+  + get_node(node_id: str) : ExperimentNode
+  + get_baseline() : ExperimentNode | None
+  + add_node(node: ExperimentNode) : None
+  + link_parent(child_id: str, parent_id: str) : None
+  + unlink_parent(child_id: str, parent_id: str) : None
+  + preview_delete(node_id: str) : DeletePreview
+  + delete_node(node_id: str) : None
+  + search(search_filter: SearchFilter) : list[ExperimentNode]
+  - _check_graph() : None
+  - _creates_cycle(child_id: str, parent_id: str) : bool
+  - _rebuild_child_ids() : None
+}
+
+class ExperimentNode <<Information Holder>> {
+  + node_id : str {readOnly}
+  + title : str {readOnly}
+  + created_at : datetime {readOnly}
+  + executed_at : datetime | None {readOnly}
+  + status : NodeStatus {readOnly}
+  + parameters : dict[str, Value | None] {readOnly}
+  + results : dict[str, Value] {readOnly}
+  + notes : str {readOnly}
+  + attachments : list[Attachment] {readOnly}
+  + abandon_reason : str | None {readOnly}
+  + primary_parent_id : str | None {readOnly}
+  + parent_ids : list[str] {readOnly}
+  + child_ids : list[str] {readOnly}
+  __
+  + ExperimentNode(all fields above except child_ids)
+  + {static} create_baseline(title: str, parameters: list[tuple[str, Value | None]], notes: str) : ExperimentNode
+  + branch_child(title: str, parameters: list[tuple[str, Value | None]] | None) : ExperimentNode
+  .. status ..
+  + start() : None
+  + complete() : None
+  + abandon(reason: str) : None
+  .. content ..
+  + set_parameters(parameters: list[tuple[str, Value | None]]) : None
+  + add_result(name: str, value: Value | None) : None
+  + correct_result(name: str, value: Value | None) : None
+  + remove_result(name: str) : None
+  + edit_details(title: str, notes: str, attachments: list[Attachment]) : None
+  .. links, only called by ExperimentGraph ..
+  + add_extra_parent(parent_id: str) : None
+  + remove_extra_parent(parent_id: str) : None
+  + move_to_parent(new_parent_id: str) : None
+  + set_child_ids(child_ids: list[str]) : None
+  .. helpers ..
+  - _check_rules() : None
+}
+
+class GraphSearchEngine <<Service>> {
+  + search(nodes: list[ExperimentNode], search_filter: SearchFilter) : list[ExperimentNode]
+  - _check_condition(condition: SearchCondition) : None
+  - _matches_keyword(node: ExperimentNode, keyword: str) : bool
+  - _matches_status(node: ExperimentNode, statuses: tuple[NodeStatus, ...]) : bool
+  - _matches_condition(node: ExperimentNode, condition: SearchCondition) : bool
+}
+
+class NodeStorageRepository <<Service>> {
+  - _folder : Path
+  + NodeStorageRepository(folder: Path)
+  + load_all() : ExperimentGraph
+  + save_node(node: ExperimentNode) : None
+  + delete_node(node_id: str) : None
+  + find_image(attachment: Attachment) : Path
+  - _to_markdown(node: ExperimentNode) : str
+  - _from_markdown(path: Path) : ExperimentNode
+}
+
+' ---------- Supporting types ----------
+
+enum NodeStatus {
+  PLANNED
+  IN_PROGRESS
+  COMPLETED
+  ABANDONED
+}
+
+class Attachment <<value>> {
+  + label : str
+  + target : str
+}
+
+class SearchCondition <<value>> {
+  + name : str
+  + operator : str
+  + value : Value | None
+}
+
+class SearchFilter <<value>> {
+  + keyword : str = ""
+  {field} + statuses : tuple[NodeStatus, ...] = ()
+  {field} + conditions : tuple[SearchCondition, ...] = ()
+}
+
+class DeletePreview <<value>> {
+  + node_id : str
+  + new_parent_id : str
+  + moved_child_ids : list[str]
+  + unlinked_child_ids : list[str]
+}
+
+package "Errors (all extend Exception)" as Errors {
+  class ValidationError <<error>> {
+    + node_ids : list[str]
+  }
+  class InvalidStateError <<error>>
+  class CycleDetectedError <<error>> {
+    + node_ids : list[str]
+  }
+  class StorageError <<error>> {
+    + paths : list[str]
+  }
+}
+
+' ---------- Relationships ----------
+
+NotebookService o-- "0..1" ExperimentGraph : current graph
+NotebookService --> "1" NodeStorageRepository : saves with
+NotebookService ..> SearchFilter : builds
+ExperimentGraph *-- "0..*" ExperimentNode : nodes
+ExperimentGraph --> "1" GraphSearchEngine : searches with
+ExperimentGraph ..> DeletePreview : creates
+
+' each node knows its parents by id (primary_parent_id, parent_ids)
+ExperimentNode --> "0..1" ExperimentNode : primary parent
+ExperimentNode --> "0..*" ExperimentNode : extra parents
+ExperimentNode --> "1" NodeStatus
+ExperimentNode *-- "0..*" Attachment
+
+NodeStorageRepository ..> ExperimentGraph : builds
+NodeStorageRepository ..> ExperimentNode : reads / writes
+GraphSearchEngine ..> ExperimentNode
+GraphSearchEngine ..> SearchFilter
+SearchFilter *-- "0..*" SearchCondition
+SearchFilter --> "0..*" NodeStatus
+
+ValidationError -[hidden]right- InvalidStateError
+CycleDetectedError -[hidden]right- StorageError
+ValidationError -[hidden]down- CycleDetectedError
+
+' ---------- Notes ----------
+
+note as N1
+  <b>Value</b> = int | float | str | bool  (a type alias, not a class)
+  None = no value typed yet
+
+  <b>{readOnly}</b> = Python property. Lists and dicts are returned
+  as copies, so data only changes through the methods.
+
+  <b>Who raises what</b>
+  ValidationError: wrong input, or an id that doesn't exist
+  InvalidStateError: not allowed in this status, or notebook not open
+  CycleDetectedError: ExperimentGraph, when links make a loop
+  StorageError: NodeStorageRepository, for every file problem
+end note
+
+N1 .. Errors
+
+@enduml
