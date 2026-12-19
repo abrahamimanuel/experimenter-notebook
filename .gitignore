@@ -1,5 +1,6 @@
 # Course handout, not part of the submission
 requirements/
+docs/
 
 # Python
 .venv/
