@@ -21,7 +21,12 @@ D --[#B03A2E]> S : StorageError
 loop each child that was already saved
 S -> D : save_node(old_node)
 end
-note over S, D : _graph is still the old graph. If putting a file back\nfails too, the error names that file
+alt every file was put back
+note over S, D : _graph is still the old graph, nothing changed
+else a file could not be put back
+S -> S : _graph = None
+note over S, D : notebook is closed, so the old graph\ncan't be used with files that don't match it
+end
 S -[#B03A2E]> S : raise StorageError(paths) to the caller
 end
 opt deleted_id is given (UC-06 delete)
@@ -33,7 +38,12 @@ D --[#B03A2E]> S : StorageError
 loop each child that was already saved
 S -> D : save_node(old_node)
 end
-note over S, D : _graph is still the old graph. If putting a file back\nfails too, the error names that file
+alt every file was put back
+note over S, D : _graph is still the old graph, nothing changed
+else a file could not be put back
+S -> S : _graph = None
+note over S, D : notebook is closed, so the old graph\ncan't be used with files that don't match it
+end
 S -[#B03A2E]> S : raise StorageError(paths) to the caller
 end
 S -> S : _graph = new_graph
@@ -397,7 +407,7 @@ create N
 D -> N : ExperimentNode(all saved fields)
 N -> N : _check_rules()
 end
-break a file can't be read, a field is missing, a name is in it twice, or a rule is broken
+break a file can't be read, a field is missing, a name is twice in its parameters or results, or a rule is broken
 N --[#B03A2E]> D : ValidationError (if a rule is broken)
 D --[#B03A2E]> S : StorageError(paths)
 S --[#B03A2E]> UI : StorageError(paths)
@@ -656,7 +666,7 @@ S -> S : _commit(new_graph, moved + unlinked children, node_id)
 ref over S, N : see "Saving a change"
 break saving fails
 S --[#B03A2E]> UI : StorageError
-UI --[#B03A2E]> R : show error, nothing changed
+UI --[#B03A2E]> R : show error, nothing changed\n(or: start the app again, if a file could not be put back)
 end
 S --> UI : deleted
 UI -> S : get_nodes()

@@ -98,7 +98,7 @@ Deleting:
 
 Saving:
 
-- If saving fails, nothing changes.
+- If saving fails, nothing changes. The only exception is a failed delete where a file can't be put back (see the persistence rules).
 
 ## Persistence rules
 
@@ -108,11 +108,11 @@ The folder is given when the app starts (default `notebook`) and is created if i
 
 Only parents are saved. Children are rebuilt when loading. `parent_ids` holds all parents, and `primary_parent_id` says which one is the primary (empty only for the baseline).
 
-Files are only read when the app starts, so a file edited by hand is seen after a restart. A file is broken if it can't be read, if a needed field is missing, if the same name is in it twice, or if it breaks a rule above (like COMPLETED without a result, or a finish time on an experiment that is not completed). If a file is broken, or there are files but not exactly one baseline, the app shows the error with the file name and doesn't open the notebook. That way nothing is overwritten. An empty folder is okay.
+Files are only read when the app starts, so a file edited by hand is seen after a restart. A file is broken if it can't be read, if a needed field is missing, if the same name is twice in its parameters or twice in its results, or if it breaks a rule above (like COMPLETED without a result, or a finish time on an experiment that is not completed). If a file is broken, or there are files but not exactly one baseline, the app shows the error with the file name and doesn't open the notebook. That way nothing is overwritten. An empty folder is okay.
 
 When saving, the app writes a temporary file first and then replaces the old one, so a file is never half written.
 
-When deleting, the app first saves all children that change (the ones with a new parent and the ones that lose a dashed link) and removes the deleted file last. If one step fails, it stops, puts the old children files back and the experiment is not deleted. The files then have the same data as before. Only the layout of a file edited by hand may look different. If putting a file back fails too, the error names that file. With this order no file points to a missing parent, so the notebook can always be opened again, even if the app crashes in the middle.
+When deleting, the app first saves all children that change (the ones with a new parent and the ones that lose a dashed link) and removes the deleted file last. If one step fails, it stops, puts the old children files back and the experiment is not deleted. The files then have the same data as before. Only the layout of a file edited by hand may look different. If putting a file back fails too, the error names that file and the app closes the notebook, because the graph on the screen no longer matches the files. No more changes are possible until the app is started again and reads the files. With this order no file points to a missing parent, so the notebook can always be opened again, even if the app crashes in the middle.
 
 ## Our decisions
 

@@ -47,11 +47,11 @@ Never edit files in `design/`. If the design is wrong, unclear, or two files dis
 ## 5. Domain rules that are easy to get wrong
 
 - Check the status first (`InvalidStateError`), then the input (`ValidationError`).
-- When something fails, nothing changes: not the node, not the graph, not the data in the files. If a delete fails halfway, the old children are saved back as described in the brief.
+- When something fails, nothing changes: not the node, not the graph, not the data in the files. If a delete fails halfway, the old children are saved back. Only if that fails too, `_commit()` sets `_graph` to `None`, so every later action raises `InvalidStateError` until `open_notebook()` is called again.
 - `start()` is allowed with 0 parameters. Only a listed parameter without a value (`None`) blocks it. `0` and `false` are real values.
 - `bool` is a kind of `int` in Python. `true` must not match the number `1`, and `<`, `<=`, `>`, `>=` must skip true/false.
-- Names are compared without upper/lower case, but saved the way the user typed them.
-- Deleting a node never deletes its children. They move to its primary parent.
+- Names are compared without upper/lower case, but saved with the upper/lower case the user typed.
+- Deleting a node never deletes its children. Children that have it as primary parent move to its primary parent. Children that only have it as extra parent lose that link and keep their own primary parent.
 - `_check_graph()` checks in this order: missing parent, exactly 1 baseline (if the graph is not empty), loop. With no baseline, `node_ids` holds all ids.
 - Conditions with the same name must match the same value. A parameter `lr` and a result `lr` are two different values.
 - Trim titles, names, values and reasons before checking them.
@@ -87,7 +87,7 @@ Converged faster than the baseline.
 ```
 
 - Write with `yaml.safe_dump(..., sort_keys=False, allow_unicode=True)` and read with `yaml.safe_load`. No regex parsing of YAML.
-- `safe_load` silently keeps only the last of two identical keys. Check the mapping nodes from `yaml.compose(text, Loader=yaml.SafeLoader)` for repeated keys first, and raise `StorageError`.
+- `safe_load` silently keeps only the last of two identical keys. Check the mapping nodes from `yaml.compose(text, Loader=yaml.SafeLoader)` for repeated keys first, and raise `StorageError`. Only a key repeated in the same mapping is wrong. The same name once in `parameters` and once in `results` is valid.
 - The frontmatter ends at the first line that is exactly `---` after the opening one. Everything below it is the notes, unchanged, even if the notes also contain `---`.
 - `child_ids` is never saved.
 - Save by writing a temporary file in the same folder, then `os.replace()`. Only `.md` files are loaded.

@@ -102,12 +102,12 @@ The tests check the domain layer (`src/domain/`) with `pytest`. There are 95 tes
 
 | ID | Use case | What is tested | Expected |
 |---|---|---|---|
-| TC-65 | UC-04 | Save and load one valid node in each of the 4 statuses. Together they cover every field: number, text, true/false and empty values, results, both times, reason, attachments, extra parents, and notes with several lines, a `---` line and non-English letters | Every field is the same, order kept |
+| TC-65 | UC-04 | Save and load one valid node in each of the 4 statuses. Together they cover every field: number, text, true/false and empty values, results, both times, reason, attachments, extra parents, and notes with several lines, a `---` line and non-English letters. One node has the same name in its parameters and its results | Every field is the same, order kept |
 | TC-66 | UC-04 | Save and load the text values `nan`, `yes`, `2026-01-01` | Still text |
 | TC-67 | UC-04 | Read the saved file as plain text. Then change the title and save again | Still one file, named `<node_id>.md`, YAML on top, notes below, has `primary_parent_id` and `parent_ids`, no `child_ids` |
 | TC-68 | UC-04 | Load a graph with branches and extra parents | Same links, `child_ids` rebuilt |
 | TC-69 | UC-04 | Folder doesn't exist, folder is empty, folder also has a `.txt` file | Folder is created, graph is empty, `.txt` is ignored |
-| TC-70 | UC-04 | File without frontmatter, with wrong YAML, with a missing field, with an unknown status, with the same name twice, or named differently than its `node_id` | `StorageError` with the path, file unchanged |
+| TC-70 | UC-04 | File without frontmatter, with wrong YAML, with a missing field, with an unknown status, with the same name twice in `parameters` or twice in `results`, or named differently than its `node_id` | `StorageError` with the path, file unchanged |
 | TC-71 | UC-04 | File that breaks a rule: COMPLETED without result, COMPLETED without finish time, PLANNED with a finish time, ABANDONED without reason, PLANNED with results, IN_PROGRESS with an empty parameter, 21 parameters, primary parent not in `parent_ids` | `StorageError` with the path, file unchanged |
 | TC-72 | UC-04 | Files with a missing parent, a loop, 2 baselines, or no baseline | `StorageError` with the paths, files unchanged |
 | TC-73 | UC-01, UC-02, UC-03, UC-06 | Writing the file fails | `StorageError`, the old file is still complete |
@@ -131,7 +131,7 @@ The tests check the domain layer (`src/domain/`) with `pytest`. There are 95 tes
 | TC-84 | UC-06 | `link_parent()` that makes a loop | `CycleDetectedError`, no file changed |
 | TC-85 | UC-06 | `delete()` on a node with a moved child and an unlinked child, then open again | Both children are updated, only the deleted file is gone, other files unchanged |
 | TC-86 | UC-06 | Watch the order of the repository calls during `delete()` | All children are saved before the file is deleted |
-| TC-87 | UC-06 | `delete()` where saving the 2nd child fails, where deleting the file fails, and where putting a child back fails too | `StorageError`. First two: deleting is not tried after a failed save, and all files have the same data as before. Last one: the error names the file. The graph in the app is unchanged and the notebook can be opened again in all three |
+| TC-87 | UC-06 | `delete()` where saving the 2nd child fails, where deleting the file fails, and where putting a child back fails too | `StorageError`. First two: deleting is not tried after a failed save, and all files have the same data as before. The graph in the app is unchanged. Last one: the error names the file, and the next action gives `InvalidStateError` because the notebook is closed. Opening it again works in all three |
 | TC-88 | UC-01, UC-02, UC-03, UC-06 | Saving fails during each action: create, branch, update parameters, start, add / correct / remove result, complete, abandon, edit, link and unlink | `StorageError`, graph in the app is unchanged |
 | TC-89 | all | Call `start()` directly on a node returned by the service | The notebook is unchanged |
 | TC-90 | UC-04 | `open_notebook()` with a broken file, then try `create_baseline()` | `StorageError`, then `InvalidStateError`. No file changed |
@@ -199,7 +199,7 @@ These are done by hand in the browser, before the demo.
 | M-01 | UC-01, UC-04 | Start with an empty folder: "No experiments yet" shows. Click New baseline and cancel: nothing is created. Create the baseline and it appears on the graph |
 | M-02 | UC-02 | Branch: the form is filled with the parent's parameters, and a new arrow shows after Create. Cancel: nothing is created |
 | M-03 | UC-03 | Start and complete: the node colour changes. Add a result: the text on the node changes, the colour stays |
-| M-04 | UC-04 | A node shows its title and first result, or only the title without results. Click a node and use the dropdown: both show status, parameters, results, attachments, notes, parents, created time and finish time |
+| M-04 | UC-04 | A node shows its title and first result, or only the title without results. Click a node and use the dropdown: both show title, status, parameters, results, attachments, notes, parents, created time, finish time, and the reason for an abandoned experiment |
 | M-05 | UC-04 | Click an image attachment: a popup shows the image and can be closed. With a missing file an error shows and the app keeps working. Another web link opens in a new tab, another file path is only text |
 | M-06 | UC-05 | Type in the search bar: the list and highlights update right away. With several filters on, remove one condition, then click **To do** (only PLANNED is left), then **Clear** (all experiments, no highlight). Search for something that doesn't exist: "0 matches" |
 | M-07 | UC-06 | Link, unlink and delete: the dashed arrows are right, and the delete message lists the children. Cancel an unlink and a delete: nothing changes |
