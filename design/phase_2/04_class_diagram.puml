@@ -93,7 +93,7 @@ class ExperimentNode <<Information Holder>> {
   __
   + ExperimentNode(all fields above except child_ids)
   + {static} create_baseline(title: str, parameters: list[tuple[str, Value | None]], notes: str) : ExperimentNode
-  + branch_child(title: str, parameters: list[tuple[str, Value | None]] | None) : ExperimentNode
+  + branch_child(title: str, parameters: list[tuple[str, Value | None]] | None = None) : ExperimentNode
   .. status ..
   + start() : None
   + complete() : None
@@ -118,7 +118,7 @@ class GraphSearchEngine <<Service>> {
   - _check_condition(condition: SearchCondition) : None
   - _matches_keyword(node: ExperimentNode, keyword: str) : bool
   - _matches_status(node: ExperimentNode, statuses: tuple[NodeStatus, ...]) : bool
-  - _matches_condition(node: ExperimentNode, condition: SearchCondition) : bool
+  - _matches_conditions(node: ExperimentNode, conditions: tuple[SearchCondition, ...]) : bool
 }
 
 class NodeStorageRepository <<Service>> {
@@ -163,6 +163,7 @@ class DeletePreview <<value>> {
   + new_parent_id : str
   + moved_child_ids : list[str]
   + unlinked_child_ids : list[str]
+  + promoted_child_ids : list[str]
 }
 
 package "Errors (all extend Exception)" as Errors {
@@ -212,6 +213,18 @@ note as N1
 
   <b>{readOnly}</b> = Python property. Lists and dicts are returned
   as copies, so data only changes through the methods.
+
+  <b>branch_child()</b>: no list = copy the parent's parameters,
+  empty list = no parameters
+
+  <b>DeletePreview</b>
+  moved: the deleted node was their primary parent
+  unlinked: the deleted node was only an extra parent
+  promoted: moved children that already had the new parent
+  as extra parent, so that dashed link becomes the primary one
+
+  <b>_check_graph()</b> checks in this order: missing parent,
+  exactly 1 baseline (if not empty), loop
 
   <b>Who raises what</b>
   ValidationError: wrong input, or an id that doesn't exist

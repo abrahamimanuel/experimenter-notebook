@@ -16,7 +16,7 @@ Supporting types (no card, because they only hold values or have no responsibili
 | Attachment | label + file path or link |
 | SearchCondition | name + operator (`=`, `<`, `<=`, `>`, `>=`) + value |
 | SearchFilter | keyword + statuses + list of SearchCondition |
-| DeletePreview | the node to delete + the new parent + the children that move + the children that lose a dashed link |
+| DeletePreview | the node to delete + the new parent + the children that move + the children that lose their dashed link to the deleted node + the moved children whose dashed link to the new parent becomes the primary one |
 | Errors | ValidationError, InvalidStateError, CycleDetectedError, StorageError |
 
 ---
@@ -66,9 +66,9 @@ Data: none (it just uses the nodes and SearchFilter it is given)
 |---|---|
 | Filter by status (matching one of the chosen statuses is enough) | NodeStatus |
 | Filter by keyword in title, notes, names and values (ignoring upper/lower case) | ExperimentNode |
-| Filter by condition, e.g. `lr <= 0.01` or `accuracy >= 0.9`. Look in both parameters and results, one match is enough. A range is 2 conditions | ExperimentNode, SearchCondition |
+| Filter by condition, e.g. `lr <= 0.01` or `accuracy >= 0.9`. Look in both parameters and results, one match is enough. A range is 2 conditions. Conditions with the same name must match the same value | ExperimentNode, SearchCondition |
 | Make sure all filled filters match. `<`, `<=`, `>`, `>=` only compare numbers, so a node with a text value or without that name is skipped | ExperimentNode, SearchFilter |
-| Condition with no name or no value, or `<`, `<=`, `>`, `>=` with a value that is not a number -> ValidationError | SearchCondition |
+| Condition with no name, no value or an unknown operator, or `<`, `<=`, `>`, `>=` with a value that is not a number -> ValidationError | SearchCondition |
 
 ## NodeStorageRepository
 
@@ -84,7 +84,7 @@ Data: folder path of the notebook
 | Delete a node file | |
 | Find the image file of an attachment. Not found or can't be read -> StorageError with the path | Attachment |
 | Load all files, rebuild child_ids, return the graph | ExperimentGraph, ExperimentNode |
-| Broken file / missing parent / loop / not exactly 1 baseline (an empty folder is okay) -> StorageError with the file name. Don't overwrite the file | |
+| Broken file / same name twice in a file / missing parent / loop / not exactly 1 baseline (an empty folder is okay) -> StorageError with the file name. Don't overwrite the file | |
 
 ## NotebookService
 
@@ -98,6 +98,6 @@ Data: graph (current ExperimentGraph), repository
 | Have 1 method per user action: create, branch, start, add / correct / remove result, complete, abandon, edit, link, unlink, delete, search | ExperimentGraph, ExperimentNode |
 | Convert typed text to number / true-false / text (`nan` and `inf` are text) | |
 | Change a copy of the graph, save it, then keep it. If saving fails, nothing changes | ExperimentGraph, NodeStorageRepository |
-| Delete: save all changed children first (moved or lost a dashed link), delete the file last. If one step fails, save the old children back | ExperimentGraph, NodeStorageRepository |
+| Delete: save all changed children first (moved or lost a dashed link), delete the file last. If one step fails, stop and save the old children back | ExperimentGraph, NodeStorageRepository |
 | Return copies of nodes to the UI so the UI can't change the real data | |
 | Tell the UI if an attachment can be previewed (image type) or is a web link, and give it the image file or web link to show | Attachment, NodeStorageRepository |

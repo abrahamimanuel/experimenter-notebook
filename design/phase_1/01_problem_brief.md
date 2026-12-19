@@ -108,23 +108,24 @@ The folder is given when the app starts (default `notebook`) and is created if i
 
 Only parents are saved. Children are rebuilt when loading. `parent_ids` holds all parents, and `primary_parent_id` says which one is the primary (empty only for the baseline).
 
-Files are only read when the app starts, so a file edited by hand is seen after a restart. A file is broken if it can't be read, if a needed field is missing, or if it breaks a rule above (like COMPLETED without a result). If a file is broken, or there are files but not exactly one baseline, the app shows the error with the file name and doesn't open the notebook. That way nothing is overwritten. An empty folder is okay.
+Files are only read when the app starts, so a file edited by hand is seen after a restart. A file is broken if it can't be read, if a needed field is missing, if the same name is in it twice, or if it breaks a rule above (like COMPLETED without a result, or a finish time on an experiment that is not completed). If a file is broken, or there are files but not exactly one baseline, the app shows the error with the file name and doesn't open the notebook. That way nothing is overwritten. An empty folder is okay.
 
 When saving, the app writes a temporary file first and then replaces the old one, so a file is never half written.
 
-When deleting, the app first saves all children that change (the ones with a new parent and the ones that lose a dashed link) and removes the deleted file last. If one step fails, it puts the old children files back and the experiment is not deleted. With this order no file points to a missing parent, even if the app crashes in the middle.
+When deleting, the app first saves all children that change (the ones with a new parent and the ones that lose a dashed link) and removes the deleted file last. If one step fails, it stops, puts the old children files back and the experiment is not deleted. The files then have the same data as before. Only the layout of a file edited by hand may look different. If putting a file back fails too, the error names that file. With this order no file points to a missing parent, so the notebook can always be opened again, even if the app crashes in the middle.
 
 ## Our decisions
 
 - Parameters lock when the experiment starts.
-- Values are typed as text and the app guesses the type. It is a number if it can be read as a normal number (`1e-3` is okay), and true/false if it is `true` or `false` (upper/lower case is ignored). Everything else is text, including `nan` and `inf`.
+- Values are typed as text and the app guesses the type. It is a number if it can be read as a normal number (`1e-3` is okay), and true/false if it is `true` or `false` (upper/lower case is ignored). Everything else is text, including `nan`, `inf` and numbers that are too big (`1e999`).
+- Spaces at the start and end of a title, name, value or reason are removed. If only spaces were typed, it counts as empty.
 - The graph shows the title and the first result in the list (only the title if there is no result yet). The colour is the status. Arrows go from parent to child.
 - An abandoned experiment can't be restarted. Make a new branch instead.
 - Attachments are shown as links. Images (`png`, `jpg`, `jpeg`, `gif`, `webp`) open in a popup when clicked, from a file or a web link. Other web links open in a new tab, and other file paths are only shown as text.
 - An image file is only checked when it is clicked, so a moved or deleted image never stops the notebook from opening.
 - Search uses a normal form, not a search language. It is live, so the matches update right away when a filter changes.
 - All filled filters must match. If more than one status is chosen, matching one of them is enough.
-- A condition looks in both parameters and results, and one match is enough. `=` on text ignores upper/lower case.
+- A condition looks in both parameters and results, and one match is enough. If several conditions use the same name (like a range), one value must match all of them. `=` on text ignores upper/lower case.
 - A condition can use `=`, `<`, `<=`, `>`, `>=`. The last four only work for numbers. An experiment where `lr` is text or doesn't exist is skipped for `lr <= 0.01`, it is not an error.
 
 ## Acceptance

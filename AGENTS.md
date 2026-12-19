@@ -20,7 +20,7 @@ Never edit files in `design/`. If the design is wrong, unclear, or two files dis
 
 - Python 3.11 or newer, with type hints on every method
 - `PyYAML` (6.x) for files, `pytest` (9.x) for tests, `nicegui` (4.x) for the UI
-- No other libraries, no database, no network calls
+- No other libraries, no database. The app makes no network requests itself. Images from a web link are loaded by the browser
 
 ## 3. Project layout
 
@@ -47,11 +47,14 @@ Never edit files in `design/`. If the design is wrong, unclear, or two files dis
 ## 5. Domain rules that are easy to get wrong
 
 - Check the status first (`InvalidStateError`), then the input (`ValidationError`).
-- When something fails, nothing changes: not the node, not the graph, not the files.
+- When something fails, nothing changes: not the node, not the graph, not the data in the files. If a delete fails halfway, the old children are saved back as described in the brief.
 - `start()` is allowed with 0 parameters. Only a listed parameter without a value (`None`) blocks it. `0` and `false` are real values.
 - `bool` is a kind of `int` in Python. `true` must not match the number `1`, and `<`, `<=`, `>`, `>=` must skip true/false.
 - Names are compared without upper/lower case, but saved the way the user typed them.
 - Deleting a node never deletes its children. They move to its primary parent.
+- `_check_graph()` checks in this order: missing parent, exactly 1 baseline (if the graph is not empty), loop. With no baseline, `node_ids` holds all ids.
+- Conditions with the same name must match the same value. A parameter `lr` and a result `lr` are two different values.
+- Trim titles, names, values and reasons before checking them.
 - Every change goes through `NotebookService._commit()`: copy the graph, change the copy, save, then keep it.
 - `src/domain/` never imports `nicegui` or anything from `src/ui/`.
 
@@ -84,10 +87,11 @@ Converged faster than the baseline.
 ```
 
 - Write with `yaml.safe_dump(..., sort_keys=False, allow_unicode=True)` and read with `yaml.safe_load`. No regex parsing of YAML.
+- `safe_load` silently keeps only the last of two identical keys. Check the mapping nodes from `yaml.compose(text, Loader=yaml.SafeLoader)` for repeated keys first, and raise `StorageError`.
 - The frontmatter ends at the first line that is exactly `---` after the opening one. Everything below it is the notes, unchanged, even if the notes also contain `---`.
 - `child_ids` is never saved.
 - Save by writing a temporary file in the same folder, then `os.replace()`. Only `.md` files are loaded.
-- Only `NodeStorageRepository` reads or writes files.
+- Only `NodeStorageRepository` reads or writes experiment files and looks for image files.
 
 ## 7. Tests
 
@@ -99,6 +103,7 @@ Converged faster than the baseline.
 
 - `src/ui/app.py` has no business logic. It calls `NotebookService` and shows the result.
 - It never changes a node directly, and never reads or writes `.md` files.
+- To show an image, it gives the path or link from `NotebookService.get_image()` to `ui.image`.
 - It catches the 4 domain errors and shows a clear message. The app must not crash.
 - The graph is drawn with `ui.mermaid`, coloured by status, with solid arrows for primary parents and dashed arrows for extra parents. Titles must be escaped so they can't break the diagram.
 - Clicking a node opens its detail. A dropdown does the same.

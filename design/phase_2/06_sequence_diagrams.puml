@@ -11,25 +11,32 @@ control NotebookService as S #DCE9F9
 participant NodeStorageRepository as D #FFF2D6
 
 S -> S : _commit(new_graph, changed_ids, deleted_id)
-loop each id in changed_ids
+loop each id in changed_ids, until a save fails
 S -> D : save_node(node)
 D -> D : _to_markdown(node)
 D -> D : write temporary file, then replace the old file
+end
+break a save failed
+D --[#B03A2E]> S : StorageError
+loop each child that was already saved
+S -> D : save_node(old_node)
+end
+note over S, D : _graph is still the old graph. If putting a file back\nfails too, the error names that file
+S -[#B03A2E]> S : raise StorageError(paths) to the caller
 end
 opt deleted_id is given (UC-06 delete)
 S -> D : delete_node(deleted_id)
 note right of D : the deleted file goes last, so no file\never points to a missing parent
 end
-alt every step worked
-S -> S : _graph = new_graph
-else one step failed
+break deleting the file failed
 D --[#B03A2E]> S : StorageError
 loop each child that was already saved
 S -> D : save_node(old_node)
 end
-note over S : _graph is still the old graph,\nso nothing changed for the user
-S -[#B03A2E]> S : raise StorageError to the caller
+note over S, D : _graph is still the old graph. If putting a file back\nfails too, the error names that file
+S -[#B03A2E]> S : raise StorageError(paths) to the caller
 end
+S -> S : _graph = new_graph
 @enduml
 
 @startuml 06_1_uc01_create_baseline
@@ -47,7 +54,12 @@ control NotebookService as S #DCE9F9
 participant "new_graph\n: ExperimentGraph" as G #E3F3E1
 participant ExperimentNode as N #E3F3E1
 
-R -> UI : click New baseline, type title, parameters and notes, click Create
+R -> UI : click New baseline
+UI --> R : empty form
+break researcher cancels
+UI --> R : nothing is created
+end
+R -> UI : type title, parameters and notes, click Create
 UI -> S : create_baseline(title, parameters, notes)
 loop each parameter
 S -> S : _parse_value(text)
@@ -102,6 +114,9 @@ UI --[#B03A2E]> R : show error, nothing changed
 end
 S --> UI : copy of the parent
 UI --> R : form with the parent's parameters as defaults
+break researcher cancels
+UI --> R : nothing is created
+end
 R -> UI : type title, change / delete / add parameters, click Create
 UI -> S : branch(parent_id, title, parameters)
 loop each parameter
@@ -376,22 +391,22 @@ R -> UI : start the app with a notebook folder
 UI -> S : open_notebook()
 S -> D : load_all()
 D -> D : create the folder if it doesn't exist
-loop each .md file in the folder
+loop each .md file in the folder, until one is broken
 D -> D : _from_markdown(path)
 create N
 D -> N : ExperimentNode(all saved fields)
 N -> N : _check_rules()
-break file can't be read, a field is missing, or a rule is broken
+end
+break a file can't be read, a field is missing, a name is in it twice, or a rule is broken
 N --[#B03A2E]> D : ValidationError (if a rule is broken)
 D --[#B03A2E]> S : StorageError(paths)
 S --[#B03A2E]> UI : StorageError(paths)
 UI --[#B03A2E]> R : show error with the file names, notebook stays closed
 end
-end
 create G
 D -> G : ExperimentGraph(nodes)
 G -> G : _check_graph()
-break missing parent, loop, or not exactly 1 baseline
+break missing parent, not exactly 1 baseline (if the graph is not empty), or loop
 G --[#B03A2E]> D : ValidationError or CycleDetectedError
 D --[#B03A2E]> S : StorageError(paths)
 S --[#B03A2E]> UI : StorageError(paths)
@@ -440,19 +455,18 @@ UI --> R : show the detail, attachments as links
 opt researcher clicks an attachment
 alt image
 UI -> S : get_image(attachment)
-alt web link
-S --> UI : link
-else file path
+opt file path, not a web link
 S -> D : find_image(attachment)
-break file not found or can't be read
+end
+alt file not found or can't be read
 D --[#B03A2E]> S : StorageError(paths)
 S --[#B03A2E]> UI : StorageError(paths)
 UI --[#B03A2E]> R : show error with the path, notebook stays open
-end
-D --> S : path
-S --> UI : path
-end
+else file found, or web link
+S --> UI : path or link
 UI --> R : show the image in a popup
+R -> UI : close the popup
+end
 else other web link
 UI --> R : open in a new tab
 end
@@ -483,7 +497,7 @@ S -> S : new_filter = search_filter + the new condition
 S -> G : search(new_filter)
 G -> E : search(nodes, new_filter)
 E -> E : _check_condition(condition)
-break no name, no value, or < <= > >= with a value that is not a number
+break no name, no value, unknown operator, or < <= > >= with a value that is not a number
 E --[#B03A2E]> G : ValidationError
 G --[#B03A2E]> S : ValidationError
 S --[#B03A2E]> UI : ValidationError
@@ -504,10 +518,9 @@ end
 loop each node
 E -> E : _matches_keyword(node, keyword)
 E -> E : _matches_status(node, statuses)
-loop each condition
-E -> E : _matches_condition(node, condition)
+E -> E : _matches_conditions(node, conditions)
 end
-end
+note right of E : conditions with the same name must match\nthe same value. < <= > >= skip text, true/false,\nempty values and missing names
 E --> G : nodes that match all filters
 G --> S : matches
 S --> UI : copies of the matches
@@ -565,7 +578,12 @@ UI -> S : get_nodes()
 S --> UI : copies of all nodes
 UI --> R : dashed arrow from extra parent to child
 == Unlink ==
-R -> UI : click Unlink on an extra parent, confirm
+R -> UI : click Unlink on an extra parent
+UI --> R : ask to confirm
+break researcher cancels
+UI --> R : nothing changed
+end
+R -> UI : confirm
 UI -> S : unlink_parent(child_id, parent_id)
 S -> S : new_graph = copy of the current graph
 S -> G : unlink_parent(child_id, parent_id)
@@ -628,7 +646,7 @@ S -> S : new_graph = copy of the current graph
 S -> G : delete_node(node_id)
 loop each child in moved_child_ids
 G -> N : move_to_parent(new_parent_id)
-note right of N : if the new parent was an extra parent,\nthe dashed link is removed
+note right of N : promoted child: the new parent was an extra parent,\nits dashed link becomes the primary one
 end
 loop each child in unlinked_child_ids
 G -> N : remove_extra_parent(node_id)
