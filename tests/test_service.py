@@ -184,6 +184,12 @@ def test_tc85_delete_reopen(tmp_path: Path) -> None:
     u = service.branch(base.node_id, "U", [])
     service.link_parent(u.node_id, d.node_id)
 
+    preview = service.preview_delete(d.node_id)
+    assert preview.node_id == d.node_id
+    assert preview.new_parent_id == base.node_id
+    assert preview.moved_child_ids == [m.node_id]
+    assert preview.unlinked_child_ids == [u.node_id]
+
     base_file_before = (tmp_path / f"{base.node_id}.md").read_bytes()
     service.delete(d.node_id)
     assert not (tmp_path / f"{d.node_id}.md").exists()
@@ -464,6 +470,48 @@ def test_tc90_broken_file_open(tmp_path: Path) -> None:
     with pytest.raises(InvalidStateError):
         service.create_baseline("B", [], "")
     assert (tmp_path / "broken.md").read_bytes() == b"just notes\n"
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        pytest.param(lambda s: s.create_baseline("B", [], ""), id="create_baseline"),
+        pytest.param(lambda s: s.branch("x", "C", []), id="branch"),
+        pytest.param(lambda s: s.update_parameters("x", [("a", "1")]), id="update_parameters"),
+        pytest.param(lambda s: s.start("x"), id="start"),
+        pytest.param(lambda s: s.add_result("x", "a", "1"), id="add_result"),
+        pytest.param(lambda s: s.correct_result("x", "a", "1"), id="correct_result"),
+        pytest.param(lambda s: s.remove_result("x", "a"), id="remove_result"),
+        pytest.param(lambda s: s.complete("x"), id="complete"),
+        pytest.param(lambda s: s.abandon("x", "r"), id="abandon"),
+        pytest.param(lambda s: s.edit_details("x", "t", "n", []), id="edit_details"),
+        pytest.param(lambda s: s.get_nodes(), id="get_nodes"),
+        pytest.param(lambda s: s.get_node("x"), id="get_node"),
+        pytest.param(lambda s: s.add_condition(SearchFilter(), "a", "=", "1"), id="add_condition"),
+        pytest.param(lambda s: s.search(SearchFilter()), id="search"),
+        pytest.param(lambda s: s.link_parent("x", "y"), id="link_parent"),
+        pytest.param(lambda s: s.unlink_parent("x", "y"), id="unlink_parent"),
+        pytest.param(lambda s: s.preview_delete("x"), id="preview_delete"),
+        pytest.param(lambda s: s.delete("x"), id="delete"),
+    ],
+)
+def test_tc90_methods_need_open_notebook(tmp_path: Path, call: object) -> None:
+    service = NotebookService(NodeStorageRepository(tmp_path))
+    with pytest.raises(InvalidStateError):
+        call(service)
+    assert list(tmp_path.glob("*.md")) == []
+
+
+def test_tc90_reopen_broken_file(tmp_path: Path) -> None:
+    service = NotebookService(NodeStorageRepository(tmp_path))
+    service.open_notebook()
+    assert service.get_nodes() == []
+
+    (tmp_path / "broken.md").write_bytes(b"just notes\n")
+    with pytest.raises(StorageError):
+        service.open_notebook()
+    with pytest.raises(InvalidStateError):
+        service.get_nodes()
 
 
 def test_tc91_add_condition(tmp_path: Path) -> None:

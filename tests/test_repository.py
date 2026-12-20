@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 import os
 from pathlib import Path
 
@@ -263,16 +263,23 @@ def test_tc70_broken_files(tmp_path: Path) -> None:
 
 def test_tc71_rule_breaking_files(tmp_path: Path) -> None:
     cases = [
-        ("c1.md", md_data("c1", status="COMPLETED", executed_at="2026-01-01 11:00:00", results={})),
-        ("c2.md", md_data("c2", status="COMPLETED", executed_at=None, results={"acc": 0.9})),
-        ("c3.md", md_data("c3", status="PLANNED", executed_at="2026-01-01 11:00:00")),
-        ("c4.md", md_data("c4", status="ABANDONED", abandon_reason=None)),
-        ("c5.md", md_data("c5", status="PLANNED", results={"acc": 0.9})),
-        ("c6.md", md_data("c6", status="IN_PROGRESS", parameters={"lr": None})),
-        ("c7.md", md_data("c7", parameters={f"p{i}": i for i in range(21)})),
-        ("c8.md", md_data("c8", primary_parent_id="x", parent_ids=["y"])),
+        ("c1.md", md_data("c1", status="COMPLETED", executed_at="2026-01-01 11:00:00", results={}), "finish time and results"),
+        ("c2.md", md_data("c2", status="COMPLETED", executed_at=None, results={"acc": 0.9}), "finish time and results"),
+        ("c3.md", md_data("c3", status="PLANNED", executed_at="2026-01-01 11:00:00"), "Only completed experiments have a finish time"),
+        ("c4.md", md_data("c4", status="ABANDONED", abandon_reason=None), "abandoned experiment needs a reason"),
+        ("c5.md", md_data("c5", status="PLANNED", results={"acc": 0.9}), "planned experiment cannot have results"),
+        ("c6.md", md_data("c6", status="IN_PROGRESS", parameters={"lr": None}), "started experiment cannot have empty parameters"),
+        ("c7.md", md_data("c7", parameters={f"p{i}": i for i in range(21)}), "at most 20 parameters"),
+        ("c8.md", md_data("c8", primary_parent_id="x", parent_ids=["y"]), "primary parent must be in the parent list"),
+        ("c9.md", md_data("c9", primary_parent_id=None, parent_ids=["x"]), "baseline cannot have parents"),
+        ("c10.md", md_data("c10", primary_parent_id="x", parent_ids=["x", "x"]), "Parent links must be distinct"),
+        ("c11.md", md_data("c11", primary_parent_id="c11", parent_ids=["c11"]), "cannot link to self"),
+        ("c12.md", md_data("c12", status="PLANNED", abandon_reason="reason"), "Only abandoned experiments have an abandon reason"),
+        ("c13.md", md_data("c13", parameters={"d": date(2026, 1, 1)}), "Invalid parameter value"),
+        ("c14.md", md_data("c14", parameters={"x": float("nan")}), "must be finite"),
+        ("c15.md", md_data("c15", status="IN_PROGRESS", results={f"r{i}": i for i in range(21)}), "at most 20 results"),
     ]
-    for name, data in cases:
+    for name, data, message in cases:
         folder = tmp_path / name[: -len(".md")]
         folder.mkdir()
         path = folder / name
@@ -282,6 +289,7 @@ def test_tc71_rule_breaking_files(tmp_path: Path) -> None:
             NodeStorageRepository(folder).load_all()
         assert exc.value.paths == [str(path)], name
         assert path.read_bytes() == before, name
+        assert message in str(exc.value), name
 
 
 def test_tc72_graph_level_files(tmp_path: Path) -> None:

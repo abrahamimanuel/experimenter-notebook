@@ -176,6 +176,8 @@ def test_tc64_invalid_conditions() -> None:
         cond("x", "=", ""),
         cond("x", "~", 1),
         *[cond("x", op, value) for op in comparison_operators for value in non_numeric],
+        cond("x", "<", float("nan")),
+        cond("x", "<", float("inf")),
     ]
     for condition in invalid:
         with pytest.raises(ValidationError):

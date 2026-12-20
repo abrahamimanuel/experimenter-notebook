@@ -93,15 +93,23 @@ def test_tc37_children_with_same_title() -> None:
     assert child1.node_id != child2.node_id
     assert child1.title == child2.title == "Same Title"
     assert set(base.child_ids) == {"c1", "c2"}
+    assert graph.get_baseline().node_id == "base"
 
 
 def test_tc38_unknown_id_and_missing_parent() -> None:
     base = make_node("base")
-    graph = build_graph(base)
+    a = make_node("a", primary="base")
+    graph = build_graph(base, a)
     before = snapshot(graph)
     with pytest.raises(ValidationError) as exc:
         graph.get_node("missing")
     assert exc.value.node_ids == ["missing"]
+    with pytest.raises(ValidationError):
+        graph.link_parent("a", "ghost")
+    assert snapshot(graph) == before
+    with pytest.raises(ValidationError):
+        graph.unlink_parent("a", "ghost")
+    assert snapshot(graph) == before
     orphan = make_node("orphan", primary="ghost")
     with pytest.raises(ValidationError) as exc:
         graph.add_node(orphan)
@@ -320,6 +328,14 @@ def test_tc53_no_baseline() -> None:
     with pytest.raises(ValidationError) as exc:
         ExperimentGraph([a, b])
     assert set(exc.value.node_ids) == {"a", "b"}
+
+
+def test_tc53_duplicate_node_id() -> None:
+    a = make_node("dup")
+    b = make_node("dup")
+    with pytest.raises(ValidationError) as exc:
+        ExperimentGraph([a, b])
+    assert exc.value.node_ids == ["dup"]
 
 
 def test_tc54_baseline_and_loop() -> None:

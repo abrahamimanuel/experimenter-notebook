@@ -22,8 +22,8 @@ class NotebookService:
         if self._graph is None:
             raise InvalidStateError("The notebook is not open.")
         parsed = [(name, self._parse_value(value)) for name, value in parameters]
-        new_graph = ExperimentGraph([deepcopy(node) for node in self._graph.get_nodes()])
         node = ExperimentNode.create_baseline(title, parsed, notes)
+        new_graph = ExperimentGraph([deepcopy(item) for item in self._graph.get_nodes()])
         new_graph.add_node(node)
         self._commit(new_graph, [node.node_id], None)
         return deepcopy(new_graph.get_node(node.node_id))
