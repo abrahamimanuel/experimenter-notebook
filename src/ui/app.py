@@ -4,6 +4,7 @@ Run with: .venv\\Scripts\\python -m src.ui.app [folder]
 The default folder is ``notebook``.
 """
 
+import os
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -1191,4 +1192,13 @@ def _startup() -> None:
 
 if __name__ == "__main__":
     _startup()
-    ui.run(_index, host="127.0.0.1", title="Experimenters' Notebook", reload=False)
+    # A host like Railway sets PORT and needs the app reachable from outside.
+    # Run locally, the app stays on 127.0.0.1:8080 as before.
+    hosted = "PORT" in os.environ
+    ui.run(
+        _index,
+        host=os.environ.get("HOST", "0.0.0.0" if hosted else "127.0.0.1"),
+        port=int(os.environ.get("PORT", "8080")),
+        title="Experimenters' Notebook",
+        reload=False,
+    )
